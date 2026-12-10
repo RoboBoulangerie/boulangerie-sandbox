@@ -95,3 +95,18 @@ def test_collapsed_filesets_summarize_their_members(db, tiny_croissant):
     assert items["zip/fileset-0"]["confidence"] == 0.6
     assert items["zip/fileset-0"]["values"] == 2
     assert "m1" not in items  # former members aren't in the current croissant
+
+
+def test_cli_import_keeps_carried_over_fields_the_database_has_no_rows_for(db, tiny_kb, monkeypatch):
+    monkeypatch.setattr("boulangerie.cli.load_catalog", lambda: [tiny_kb])
+    carried = {"path": "datePublished", "value": "2026-01-01", "url": "", "confidence": None,
+               "source": "earlier build", "carried_over": True}
+    stale = {"path": "license", "value": "old", "url": "", "confidence": 1.0, "source": "pipeline",
+             "carried_over": True}
+    tiny_kb.provenance_path.write_text(json.dumps([carried, stale]))
+
+    main(["import-provenance", "--db", str(db)])
+
+    provenance = read_provenance(tiny_kb)
+    assert provenance["datePublished"] == carried
+    assert provenance["license"]["value"] == "Not Found"  # the database has a row now, so it wins

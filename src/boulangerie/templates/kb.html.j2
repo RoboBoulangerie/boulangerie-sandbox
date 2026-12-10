@@ -51,6 +51,9 @@
         <p class="field-source">
           {% if f.from_maintainer %}
             <span class="badge badge-good">Confirmed by your team</span>
+          {% elif f.carried_over %}
+            <span class="badge badge-warn" title="Our latest run didn't find this, so we kept the value from an earlier run.">Kept from an earlier run: please check it's still right</span>
+            {% if f.source_url %}Found on <a href="{{ f.source_url }}">{{ f.source_url|truncate(70) }}</a>{% endif %}
           {% elif f.source_url %}
             {% if f.verified %}<span class="badge badge-good">✓ Matches the page we found it on</span>
             {% elif f.unverified %}<span class="badge badge-warn">Please double-check: this wording isn't on the page</span>

@@ -69,6 +69,12 @@ From a folder of `<KB name>.json` files and the pipeline's `knowledge_bases.toml
 uv run boulangerie import-croissants ../croissant-files --kb-config ../robo-croissant-pipeline/knowledge_bases.toml
 ```
 
+A new build replaces each KB's files and tables, but not every dataset-level value. Values a maintainer confirmed
+are kept, and a Croissant 1.1 dataset-level field (required, recommended, or `citeAs`/`isLiveDataset`) that the new
+build left out is carried over from the croissant already here. The KB page marks those for the maintainer to check.
+Fields outside the spec's lists are not carried over. Pass `--no-carry-over` to replace croissants outright. A KB
+that isn't in the new build is left as it is.
+
 Provenance (where each dataset-level value came from) and per-file/per-table confidence are imported from the
 pipeline's database. Values a maintainer confirmed through the correction form are kept:
 

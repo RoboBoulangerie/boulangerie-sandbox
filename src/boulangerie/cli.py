@@ -7,7 +7,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from boulangerie import checks, config, feedback, filesets, github, paths, provenance_import, report, site
+from boulangerie import carryover, checks, config, feedback, filesets, github, paths, provenance_import, report, site
 from boulangerie.catalog import (
     KBS_DIR, REPO_ROOT, KnowledgeBase, find_kb, load_catalog, load_kb, read_croissant, read_provenance,
     slugify, write_confidence, write_croissant, write_provenance,
@@ -47,8 +47,18 @@ def cmd_import_croissants(args) -> None:
             "maintainers = []\n",
             encoding="utf-8",
         )
-        written = write_croissant(load_kb(directory), croissant)
-        print(f"{name} -> {written.relative_to(KBS_DIR.parent)}")
+        kb = load_kb(directory)
+        note = ""
+        if args.carry_over and kb.croissant_path.exists():
+            provenance = read_provenance(kb)
+            croissant, confirmed, carried = carryover.carry_over(croissant, read_croissant(kb), provenance)
+            write_provenance(kb, carryover.mark_carried(provenance, carried, croissant))
+            if confirmed:
+                note += f"; kept maintainer-confirmed {', '.join(confirmed)}"
+            if carried:
+                note += f"; carried over {', '.join(carried)}"
+        written = write_croissant(kb, croissant)
+        print(f"{name} -> {written.relative_to(KBS_DIR.parent)}{note}")
 
 
 def cmd_import_provenance(args) -> None:
@@ -58,10 +68,15 @@ def cmd_import_provenance(args) -> None:
         imported = provenance_import.read_dataset_provenance(db, kb.name)
         existing = read_provenance(kb)
         confirmed = {p: e for p, e in existing.items() if e.get("source") == "maintainer"}
-        write_provenance(kb, imported | confirmed)
+        # Fields import-croissants carried over from an earlier build have no rows in this database.
+        imported_fields = {carryover.top_field(p) for p in imported}
+        carried = {p: e for p, e in existing.items()
+                   if e.get("carried_over") and carryover.top_field(p) not in imported_fields}
+        write_provenance(kb, imported | carried | confirmed)
         confidence = provenance_import.read_item_confidence(db, kb.name, read_croissant(kb))
         write_confidence(kb, confidence)
         kept = f", kept {len(confirmed)} confirmed by maintainers" if confirmed else ""
+        kept += f", kept {len(carried)} carried over from an earlier build" if carried else ""
         print(f"{kb.name}: {len(imported)} dataset-level fields{kept}; {len(confidence):,} files and tables")
 
 
@@ -235,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("source")
     p.add_argument("--kb-config", required=True, help="the pipeline's knowledge_bases.toml")
     p.add_argument("--skip", nargs="*", default=[], help="KB names to leave out")
+    p.add_argument("--no-carry-over", dest="carry_over", action="store_false",
+                   help="replace each croissant outright instead of keeping confirmed and missing dataset fields")
     p.set_defaults(func=cmd_import_croissants)
 
     p = sub.add_parser("import-provenance", help="import dataset-level provenance from robo_croissant.db")
