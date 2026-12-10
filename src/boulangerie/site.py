@@ -67,6 +67,7 @@ def describe_fields(croissant: dict, provenance: dict[str, dict], grounding: dic
             "missing_severity": missing.get(field, ""),
             "source_url": source.get("url", ""),
             "from_maintainer": source.get("source") == "maintainer",
+            "carried_over": bool(source.get("carried_over")),
             "confidence": source.get("confidence"),
             "verified": grounding.get(field) in VERIFIED,
             "fix_url": fix_url(label) if label in feedback.DETAILS else "",
